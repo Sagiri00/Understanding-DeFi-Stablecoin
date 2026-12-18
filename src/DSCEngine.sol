@@ -60,12 +60,11 @@ contract DSCEngine is ReentrancyGuard {
     //////////////////////////
     // STATE VARIABLES      //
     //////////////////////////
-    uint256 constant private ADDITIONAL_PRICE_PRECISION = 1e8;
-    uint256 constant private PRECISION = 1e18;
-    uint256 constant private LIQUIDATION_THRESHOLD = 50;
+    uint256 private constant ADDITIONAL_PRICE_PRECISION = 1e8;
+    uint256 private constant PRECISION = 1e18;
+    uint256 private constant LIQUIDATION_THRESHOLD = 50;
 
-    uint256 constant private MIN_HEALTH_FACTOR = 1;
-
+    uint256 private constant MIN_HEALTH_FACTOR = 1;
 
     mapping(address token => address priceFeed) private s_priceFeed; //tokenToPriceFeed
     mapping(address user => mapping(address token => uint256 amount)) private s_collateralDeposited;
@@ -164,10 +163,14 @@ contract DSCEngine is ReentrancyGuard {
     // Private & Internal Functions //
     //////////////////////////////////
 
-    function _getAccountInformation(address user) private view returns (uint256 totalDscMinted, uint256 collateralValueInUsd) {
+    function _getAccountInformation(address user)
+        private
+        view
+        returns (uint256 totalDscMinted, uint256 collateralValueInUsd)
+    {
         totalDscMinted = s_DSCMinted[user];
         collateralValueInUsd = getAccountCollateralValue(user);
-    } 
+    }
 
     /**
      * @notice Return how close the user is to Liquidation
@@ -186,7 +189,6 @@ contract DSCEngine is ReentrancyGuard {
         if (userHealthFactor < MIN_HEALTH_FACTOR) {
             revert DSCEngine__BreaksHealthFactor(userHealthFactor);
         }
-
     }
 
     //////////////////////////////////////
@@ -195,11 +197,10 @@ contract DSCEngine is ReentrancyGuard {
 
     function getAccountCollateralValue(address user) public view returns (uint256 totalCollateralValueInUsd) {
         // Loop through each collateral token, get the amount they have deposited and map it to the price of the token, to get USD.
-        for (uint256 i = 0; i < s_collateralToken.length; i++ ) {
+        for (uint256 i = 0; i < s_collateralToken.length; i++) {
             address token = s_collateralToken[i];
             uint256 amount = s_collateralDeposited[user][token];
             totalCollateralValueInUsd += getUsdValue(token, amount);
-
         }
         return totalCollateralValueInUsd;
     }
@@ -208,7 +209,5 @@ contract DSCEngine is ReentrancyGuard {
         AggregatorV3Interface priceFeed = AggregatorV3Interface(s_priceFeed[token]);
         (, int256 price,,,) = priceFeed.latestRoundData();
         return ((uint256(price) * ADDITIONAL_PRICE_PRECISION) * amount) / PRECISION;
-
     }
-
 }

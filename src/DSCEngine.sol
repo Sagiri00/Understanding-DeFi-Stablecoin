@@ -28,6 +28,7 @@ pragma solidity 0.8.24;
 import {DecentralizedStableCoin} from "src/DecentralizedStableCoin.sol";
 import {ReentrancyGuard} from "@openzeppelin/contracts/utils/ReentrancyGuard.sol";
 import {IERC20} from "@openzeppelin/contracts/interfaces/IERC20.sol";
+import {AggregatorV3Interface} from "@chainlink/local/src/data-feeds/interfaces/AggregatorV3Interface.sol";
 
 /**
  * @title DSCEngine
@@ -54,12 +55,22 @@ contract DSCEngine is ReentrancyGuard {
     error DSCEngine__TokenAddressLengthAndPriceFeedAddressLengthMustBeSame();
     error DSCEngine__tokenNotAllowed();
     error DSCEngine__TransferFailed();
+    error DSCEngine__BreaksHealthFactor(uint256 HealthFactorValue);
 
     //////////////////////////
     // STATE VARIABLES      //
     //////////////////////////
+    uint256 constant private ADDITIONAL_PRICE_PRECISION = 1e8;
+    uint256 constant private PRECISION = 1e18;
+    uint256 constant private LIQUIDATION_THRESHOLD = 50;
+
+    uint256 constant private MIN_HEALTH_FACTOR = 1;
+
+
     mapping(address token => address priceFeed) private s_priceFeed; //tokenToPriceFeed
     mapping(address user => mapping(address token => uint256 amount)) private s_collateralDeposited;
+    mapping(address user => uint256 amountDscMinted) private s_DSCMinted;
+    address[] private s_collateralToken;
 
     DecentralizedStableCoin private immutable i_Dsc;
 
@@ -95,6 +106,7 @@ contract DSCEngine is ReentrancyGuard {
 
         for (uint256 i = 0; i < tokenAddress.length; i++) {
             s_priceFeed[tokenAddress[i]] = priceFeedAddresses[i];
+            s_collateralToken.push(tokenAddress[i]);
         }
         i_Dsc = DecentralizedStableCoin(dscAddress);
     }
@@ -130,11 +142,73 @@ contract DSCEngine is ReentrancyGuard {
 
     function redeemCollateral() external {}
 
-    function mintDsc() external {}
+    /**
+     * @notice follows CEI
+     * @param amoutDscToMint The amount of DSC they want to mint.
+     * @notice They must have more collateral value than DSC
+     */
+
+    function mintDsc(uint256 amoutDscToMint) external moreThanZero(amoutDscToMint) nonReentrant {
+        s_DSCMinted[msg.sender] += amoutDscToMint;
+
+        _revertIfHealthFactorIsBroken(msg.sender);
+    }
 
     function brunDSC() external {}
 
     function liquidate() external {}
 
     function getHealthFactor() external view {}
+
+    //////////////////////////////////
+    // Private & Internal Functions //
+    //////////////////////////////////
+
+    function _getAccountInformation(address user) private view returns (uint256 totalDscMinted, uint256 collateralValueInUsd) {
+        totalDscMinted = s_DSCMinted[user];
+        collateralValueInUsd = getAccountCollateralValue(user);
+    } 
+
+    /**
+     * @notice Return how close the user is to Liquidation
+     * @notice If the HealthFactor drops below 1 the user is liquidated.
+     */
+    function _healthFactor(address user) private view returns (uint256) {
+        (uint256 totalDscMinted, uint256 collateralValueInUsd) = _getAccountInformation(user);
+        uint256 collateralAdjustedForThreshold = (collateralValueInUsd * LIQUIDATION_THRESHOLD) / 100;
+        return (collateralAdjustedForThreshold * PRECISION) / totalDscMinted;
+    }
+
+    function _revertIfHealthFactorIsBroken(address user) internal view {
+        // Check healthFactor, do they have enough collateral
+        // Revert if they dont.
+        uint256 userHealthFactor = _healthFactor(user);
+        if (userHealthFactor < MIN_HEALTH_FACTOR) {
+            revert DSCEngine__BreaksHealthFactor(userHealthFactor);
+        }
+
+    }
+
+    //////////////////////////////////////
+    // Public & External View Functions //
+    //////////////////////////////////////
+
+    function getAccountCollateralValue(address user) public view returns (uint256 totalCollateralValueInUsd) {
+        // Loop through each collateral token, get the amount they have deposited and map it to the price of the token, to get USD.
+        for (uint256 i = 0; i < s_collateralToken.length; i++ ) {
+            address token = s_collateralToken[i];
+            uint256 amount = s_collateralDeposited[user][token];
+            totalCollateralValueInUsd += getUsdValue(token, amount);
+
+        }
+        return totalCollateralValueInUsd;
+    }
+
+    function getUsdValue(address token, uint256 amount) public view returns (uint256) {
+        AggregatorV3Interface priceFeed = AggregatorV3Interface(s_priceFeed[token]);
+        (, int256 price,,,) = priceFeed.latestRoundData();
+        return ((uint256(price) * ADDITIONAL_PRICE_PRECISION) * amount) / PRECISION;
+
+    }
+
 }

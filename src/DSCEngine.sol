@@ -25,6 +25,10 @@
 
 pragma solidity 0.8.24;
 
+import {DecentralizedStableCoin} from "src/DecentralizedStableCoin.sol";
+import {ReentrancyGuard} from "@openzeppelin/contracts/utils/ReentrancyGuard.sol";
+import {IERC20} from "@openzeppelin/contracts/interfaces/IERC20.sol";
+
 /**
  * @title DSCEngine
  * @author Shubham
@@ -42,14 +46,58 @@ pragma solidity 0.8.24;
  * @notice This contract is the core of the whole system. It handles all the logic of Mining and redeeming DSC, as well as depositing and withdrawing collateral
  * @notice This contract is Loosly based on MakerDAO DSS (DAI) system.
  */
-contract DSCEngine {
+contract DSCEngine is ReentrancyGuard {
     //////////////////
     // ERRORS       //
     //////////////////
+    error DSCEngine__AmountShouldNotBeZero();
+    error DSCEngine__TokenAddressLengthAndPriceFeedAddressLengthMustBeSame();
+    error DSCEngine__tokenNotAllowed();
+    error DSCEngine__TransferFailed();
+
+    //////////////////////////
+    // STATE VARIABLES      //
+    //////////////////////////
+    mapping(address token => address priceFeed) private s_priceFeed; //tokenToPriceFeed
+    mapping(address user => mapping(address token => uint256 amount)) private s_collateralDeposited;
+
+    DecentralizedStableCoin private immutable i_Dsc;
+
+    //////////////////
+    // EVENTS       //
+    //////////////////
+    event collateralDeposited(address indexed user, address indexed amount, uint256 indexed amounts);
 
     //////////////////
     // MODIFIERS    //
     //////////////////
+    modifier moreThanZero(uint256 amount) {
+        if (amount == 0) {
+            revert DSCEngine__AmountShouldNotBeZero();
+        }
+        _;
+    }
+
+    modifier tokenAllowed(address token) {
+        if (s_priceFeed[token] == address(0)) {
+            revert DSCEngine__tokenNotAllowed();
+        }
+        _;
+    }
+
+    //////////////////
+    // FUNCTIONS    //
+    //////////////////
+    constructor(address[] memory tokenAddress, address[] memory priceFeedAddresses, address dscAddress) {
+        if (tokenAddress.length != priceFeedAddresses.length) {
+            revert DSCEngine__TokenAddressLengthAndPriceFeedAddressLengthMustBeSame();
+        }
+
+        for (uint256 i = 0; i < tokenAddress.length; i++) {
+            s_priceFeed[tokenAddress[i]] = priceFeedAddresses[i];
+        }
+        i_Dsc = DecentralizedStableCoin(dscAddress);
+    }
 
     //////////////////////////
     // EXTERNAL FUNCTIONS   //
@@ -57,7 +105,26 @@ contract DSCEngine {
 
     function depositCollateralAndMintDsc() external {}
 
-    function depositCollateral() external {}
+    /**
+     * @notice follows CEI Pattern
+     * @param tokenCollateralAddress the address of the token which will be deposited as collateral.
+     * @param amountCollateral the amount of collateral to be deposit.
+     */
+
+    function depositCollateral(address tokenCollateralAddress, uint256 amountCollateral)
+        external
+        moreThanZero(amountCollateral)
+        tokenAllowed(tokenCollateralAddress)
+        nonReentrant
+    {
+        s_collateralDeposited[msg.sender][tokenCollateralAddress] += amountCollateral;
+        emit collateralDeposited(msg.sender, tokenCollateralAddress, amountCollateral);
+
+        (bool success) = IERC20(tokenCollateralAddress).transferFrom(msg.sender, address(this), amountCollateral);
+        if (!success) {
+            revert DSCEngine__TransferFailed();
+        }
+    }
 
     function redeemCollateralForDsc() external {}
 

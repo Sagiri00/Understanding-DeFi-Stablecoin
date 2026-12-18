@@ -37,7 +37,37 @@ pragma solidity 0.8.24;
  *
  * It is similar to DAI, if DAI had no governance, no fees and was only backed by WETH and WBTC.
  *
+ * Our DSC system should always be "Overcollateralized". At no point, should the value of all collateral <= the $ backed value of all DSC.
+ *
  * @notice This contract is the core of the whole system. It handles all the logic of Mining and redeeming DSC, as well as depositing and withdrawing collateral
  * @notice This contract is Loosly based on MakerDAO DSS (DAI) system.
  */
-contract DSCEngine {}
+contract DSCEngine {
+    //////////////////
+    // ERRORS       //
+    //////////////////
+
+    //////////////////
+    // MODIFIERS    //
+    //////////////////
+
+    //////////////////////////
+    // EXTERNAL FUNCTIONS   //
+    //////////////////////////
+
+    function depositCollateralAndMintDsc() external {}
+
+    function depositCollateral() external {}
+
+    function redeemCollateralForDsc() external {}
+
+    function redeemCollateral() external {}
+
+    function mintDsc() external {}
+
+    function brunDSC() external {}
+
+    function liquidate() external {}
+
+    function getHealthFactor() external view {}
+}

@@ -56,6 +56,7 @@ contract DSCEngine is ReentrancyGuard {
     error DSCEngine__tokenNotAllowed();
     error DSCEngine__TransferFailed();
     error DSCEngine__BreaksHealthFactor(uint256 HealthFactorValue);
+    error DSCEngine__MintFailed();
 
     //////////////////////////
     // STATE VARIABLES      //
@@ -151,6 +152,10 @@ contract DSCEngine is ReentrancyGuard {
         s_DSCMinted[msg.sender] += amoutDscToMint;
 
         _revertIfHealthFactorIsBroken(msg.sender);
+        bool minted = i_Dsc.mint(msg.sender, amoutDscToMint);
+        if (!minted) {
+            revert DSCEngine__MintFailed();
+        }
     }
 
     function brunDSC() external {}

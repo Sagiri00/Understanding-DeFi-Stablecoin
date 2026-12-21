@@ -78,6 +78,7 @@ contract DSCEngine is ReentrancyGuard {
     // EVENTS       //
     //////////////////
     event collateralDeposited(address indexed user, address indexed amount, uint256 indexed amounts);
+    event CollateralRedeemed(address indexed user, address indexed token, uint256 indexed amount);
 
     //////////////////
     // MODIFIERS    //
@@ -115,16 +116,28 @@ contract DSCEngine is ReentrancyGuard {
     // EXTERNAL FUNCTIONS   //
     //////////////////////////
 
-    function depositCollateralAndMintDsc() external {}
+    /**
+     * @notice Deposits collateral and mints DSC in one transaction.
+     * @param tokenCollateralAddress The address of the collateral token to deposit.
+     * @param amountCollateral The amount of collateral to deposit.
+     * @param amountDscToMint The amount of DSC to mint.
+     */
+    function depositCollateralAndMintDsc(
+        address tokenCollateralAddress,
+        uint256 amountCollateral,
+        uint256 amountDscToMint
+    ) external {
+        depositCollateral(tokenCollateralAddress, amountCollateral);
+        mintDsc(amountDscToMint);
+    }
 
     /**
      * @notice follows CEI Pattern
      * @param tokenCollateralAddress the address of the token which will be deposited as collateral.
      * @param amountCollateral the amount of collateral to be deposit.
      */
-
     function depositCollateral(address tokenCollateralAddress, uint256 amountCollateral)
-        external
+        public
         moreThanZero(amountCollateral)
         tokenAllowed(tokenCollateralAddress)
         nonReentrant
@@ -132,23 +145,45 @@ contract DSCEngine is ReentrancyGuard {
         s_collateralDeposited[msg.sender][tokenCollateralAddress] += amountCollateral;
         emit collateralDeposited(msg.sender, tokenCollateralAddress, amountCollateral);
 
-        (bool success) = IERC20(tokenCollateralAddress).transferFrom(msg.sender, address(this), amountCollateral);
+        bool success = IERC20(tokenCollateralAddress).transferFrom(msg.sender, address(this), amountCollateral);
         if (!success) {
             revert DSCEngine__TransferFailed();
         }
     }
 
-    function redeemCollateralForDsc() external {}
+    /**
+     * @notice Burns DSC and redeems the corresponding collateral.
+     * @param tokenCollateralAddress The address of the collateral token to redeem.
+     * @param amountCollateral The amount of collateral to redeem.
+     * @param amountDscToBurn The amount of DSC to burn.
+     */
+    function redeemCollateralForDsc(address tokenCollateralAddress, uint256 amountCollateral, uint256 amountDscToBurn)
+        external
+    {
+        brunDSC(amountDscToBurn);
+        redeemCollateral(tokenCollateralAddress, amountCollateral);
+    }
 
-    function redeemCollateral() external {}
+    function redeemCollateral(address tokenCollateralAddress, uint256 amountCollateral)
+        public
+        moreThanZero(amountCollateral)
+        nonReentrant
+    {
+        s_collateralDeposited[msg.sender][tokenCollateralAddress] -= amountCollateral;
+        emit CollateralRedeemed(msg.sender, tokenCollateralAddress, amountCollateral);
+        bool success = IERC20(tokenCollateralAddress).transferFrom(msg.sender, address(this), amountCollateral);
+        if (!success) {
+            revert DSCEngine__TransferFailed();
+        }
+        _revertIfHealthFactorIsBroken(msg.sender);
+    }
 
     /**
      * @notice follows CEI
      * @param amoutDscToMint The amount of DSC they want to mint.
      * @notice They must have more collateral value than DSC
      */
-
-    function mintDsc(uint256 amoutDscToMint) external moreThanZero(amoutDscToMint) nonReentrant {
+    function mintDsc(uint256 amoutDscToMint) public moreThanZero(amoutDscToMint) nonReentrant {
         s_DSCMinted[msg.sender] += amoutDscToMint;
 
         _revertIfHealthFactorIsBroken(msg.sender);
@@ -158,7 +193,14 @@ contract DSCEngine is ReentrancyGuard {
         }
     }
 
-    function brunDSC() external {}
+    function brunDSC(uint256 amount) public moreThanZero(amount) {
+        s_DSCMinted[msg.sender] -= amount;
+        bool success = i_Dsc.transferFrom(msg.sender, address(this), amount);
+        if (!success) {
+            revert DSCEngine__TransferFailed();
+        }
+        i_Dsc.burn(amount);
+    }
 
     function liquidate() external {}
 

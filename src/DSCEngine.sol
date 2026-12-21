@@ -61,7 +61,7 @@ contract DSCEngine is ReentrancyGuard {
     //////////////////////////
     // STATE VARIABLES      //
     //////////////////////////
-    uint256 private constant ADDITIONAL_PRICE_PRECISION = 1e8;
+    uint256 private constant ADDITIONAL_PRICE_PRECISION = 1e10;
     uint256 private constant PRECISION = 1e18;
     uint256 private constant LIQUIDATION_THRESHOLD = 50;
 

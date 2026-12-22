@@ -57,6 +57,7 @@ contract DSCEngine is ReentrancyGuard {
     error DSCEngine__TransferFailed();
     error DSCEngine__BreaksHealthFactor(uint256 HealthFactorValue);
     error DSCEngine__MintFailed();
+    error DSCEngine__HealthFactorOK();
 
     //////////////////////////
     // STATE VARIABLES      //
@@ -64,7 +65,8 @@ contract DSCEngine is ReentrancyGuard {
     uint256 private constant ADDITIONAL_PRICE_PRECISION = 1e10;
     uint256 private constant PRECISION = 1e18;
     uint256 private constant LIQUIDATION_THRESHOLD = 50;
-
+    uint256 private constant LIQUIDATION_PRECISION = 100;
+    uint256 private constant LIQUIDATION_BONUS = 10;
     uint256 private constant MIN_HEALTH_FACTOR = 1;
 
     mapping(address token => address priceFeed) private s_priceFeed; //tokenToPriceFeed
@@ -202,7 +204,37 @@ contract DSCEngine is ReentrancyGuard {
         i_Dsc.burn(amount);
     }
 
-    function liquidate() external {}
+    // If we start getting near the undercollateralization we need someone to liquidate it
+    // If someone is almost collateralized we will pay you to liquidate them!
+
+    /**
+     * @notice Liquidates an undercollateralized user's debt using their collateral.
+     * @param addressCollateral The address of the collateral asset to seize.
+     * @param user The address of the undercollateralized account.
+     * @param debtToPay The amount of DSC debt to repay for the liquidation.
+     */
+    function liquidate(address addressCollateral, address user, uint256 debtToPay)
+        external
+        moreThanZero(debtToPay)
+        nonReentrant
+    {
+        uint256 startingUserHealthFactor = _healthFactor(user);
+        if (startingUserHealthFactor >= MIN_HEALTH_FACTOR) {
+            revert DSCEngine__HealthFactorOK();
+        }
+
+        uint256 tokenAmountFromDebtCovered = getTokenAmountFromUsd(addressCollateral, debtToPay);
+
+        // And give them 10% bonus
+        // We are giving Liquidator $110 worth of ETH for $100 worth of DSC
+
+        // We should implement the feature to liquidate in the event when the protocol is insolvent
+        // And Sweep Extra Amount into treasury
+
+        uint256 bonusCollateral = (tokenAmountFromDebtCovered * LIQUIDATION_BONUS) / LIQUIDATION_PRECISION;
+
+        uint256 totalCollateralToRedeem = tokenAmountFromDebtCovered + bonusCollateral;
+    }
 
     function getHealthFactor() external view {}
 
@@ -241,6 +273,12 @@ contract DSCEngine is ReentrancyGuard {
     //////////////////////////////////////
     // Public & External View Functions //
     //////////////////////////////////////
+
+    function getTokenAmountFromUsd(address tokenAddress, uint256 usdAmountInWei) public view returns (uint256) {
+        AggregatorV3Interface priceFeed = AggregatorV3Interface(s_priceFeed[tokenAddress]);
+        (, int256 price,,,) = priceFeed.latestRoundData();
+        return (usdAmountInWei * PRECISION) / (uint256(price) * ADDITIONAL_PRICE_PRECISION);
+    }
 
     function getAccountCollateralValue(address user) public view returns (uint256 totalCollateralValueInUsd) {
         // Loop through each collateral token, get the amount they have deposited and map it to the price of the token, to get USD.

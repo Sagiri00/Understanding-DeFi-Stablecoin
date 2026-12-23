@@ -68,7 +68,7 @@ contract DSCEngine is ReentrancyGuard {
     uint256 private constant LIQUIDATION_THRESHOLD = 50;
     uint256 private constant LIQUIDATION_PRECISION = 100;
     uint256 private constant LIQUIDATION_BONUS = 10;
-    uint256 private constant MIN_HEALTH_FACTOR = 1;
+    uint256 private constant MIN_HEALTH_FACTOR = 1e18;
 
     mapping(address token => address priceFeed) private s_priceFeed; //tokenToPriceFeed
     mapping(address user => mapping(address token => uint256 amount)) private s_collateralDeposited;
@@ -165,7 +165,7 @@ contract DSCEngine is ReentrancyGuard {
     function redeemCollateralForDsc(address tokenCollateralAddress, uint256 amountCollateral, uint256 amountDscToBurn)
         external
     {
-        brunDSC(amountDscToBurn);
+        burnDSC(amountDscToBurn);
         redeemCollateral(tokenCollateralAddress, amountCollateral);
     }
 
@@ -193,7 +193,7 @@ contract DSCEngine is ReentrancyGuard {
         }
     }
 
-    function brunDSC(uint256 amount) public moreThanZero(amount) {
+    function burnDSC(uint256 amount) public moreThanZero(amount) {
         _burnDsc(amount, msg.sender, msg.sender);
     }
 
@@ -238,7 +238,8 @@ contract DSCEngine is ReentrancyGuard {
         _revertIfHealthFactorIsBroken(msg.sender);
     }
 
-    function getHealthFactor() external view {}
+    function getHealthFactor(address user) external view {
+    }
 
     //////////////////////////////////
     // Private & Internal Functions //
@@ -283,7 +284,7 @@ contract DSCEngine is ReentrancyGuard {
      * @notice Return how close the user is to Liquidation
      * @notice If the HealthFactor drops below 1 the user is liquidated.
      */
-    function _healthFactor(address user) private view returns (uint256) {
+    function _healthFactor(address user) public view returns (uint256) {
         (uint256 totalDscMinted, uint256 collateralValueInUsd) = _getAccountInformation(user);
         uint256 collateralAdjustedForThreshold = (collateralValueInUsd * LIQUIDATION_THRESHOLD) / LIQUIDATION_PRECISION;
         return (collateralAdjustedForThreshold * PRECISION) / totalDscMinted;
@@ -322,5 +323,9 @@ contract DSCEngine is ReentrancyGuard {
         AggregatorV3Interface priceFeed = AggregatorV3Interface(s_priceFeed[token]);
         (, int256 price,,,) = priceFeed.latestRoundData();
         return ((uint256(price) * ADDITIONAL_PRICE_PRECISION) * amount) / PRECISION;
+    }
+
+    function getAccountInfo(address user) external view returns (uint256 totalDscMinted, uint256 collateralValueInUsd) {
+        (totalDscMinted, collateralValueInUsd) = _getAccountInformation(user);
     }
 }

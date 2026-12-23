@@ -40,8 +40,7 @@ contract DSCEngineTest is Test {
     function setUp() external {
         deployer = new DeployDSC();
         (dsc, engine, config) = deployer.run();
-        (ethUsdPriceFeed, btcUsdPriceFeed, weth, wbtc, ) = config
-            .activeNetworkConfig();
+        (ethUsdPriceFeed, btcUsdPriceFeed, weth, wbtc,) = config.activeNetworkConfig();
 
         // Fund users
         ERC20Mock(weth).mint(USER, STARTING_BALANCE);
@@ -74,11 +73,7 @@ contract DSCEngineTest is Test {
         _;
     }
 
-    function _depositAndMint(
-        address who,
-        uint256 collateral,
-        uint256 dscAmount
-    ) internal {
+    function _depositAndMint(address who, uint256 collateral, uint256 dscAmount) internal {
         vm.startPrank(who);
         ERC20Mock(weth).approve(address(engine), collateral);
         engine.depositCollateral(weth, collateral);
@@ -110,11 +105,7 @@ contract DSCEngineTest is Test {
         priceFeedAddresses.push(ethUsdPriceFeed);
         priceFeedAddresses.push(btcUsdPriceFeed);
 
-        vm.expectRevert(
-            DSCEngine
-                .DSCEngine__TokenAddressLengthAndPriceFeedAddressLengthMustBeSame
-                .selector
-        );
+        vm.expectRevert(DSCEngine.DSCEngine__TokenAddressLengthAndPriceFeedAddressLengthMustBeSame.selector);
         new DSCEngine(tokenAddresses, priceFeedAddresses, address(dsc));
     }
 
@@ -168,12 +159,7 @@ contract DSCEngineTest is Test {
         ERC20Mock(weth).approve(address(engine), AMOUNT_COLLATERAL);
         vm.mockCall(
             weth,
-            abi.encodeWithSelector(
-                IERC20.transferFrom.selector,
-                USER,
-                address(engine),
-                AMOUNT_COLLATERAL
-            ),
+            abi.encodeWithSelector(IERC20.transferFrom.selector, USER, address(engine), AMOUNT_COLLATERAL),
             abi.encode(false)
         );
         vm.expectRevert(DSCEngine.DSCEngine__TransferFailed.selector);
@@ -182,14 +168,10 @@ contract DSCEngineTest is Test {
     }
 
     function testCanDepositCollateralAndGetInfo() public depositCollateral {
-        (uint256 totalDscMinted, uint256 collateralValueInUsd) = engine
-            .getAccountInfo(USER);
+        (uint256 totalDscMinted, uint256 collateralValueInUsd) = engine.getAccountInfo(USER);
 
         uint256 expectedDscMinted = 0;
-        uint256 expectedTokenAmount = engine.getTokenAmountFromUsd(
-            weth,
-            collateralValueInUsd
-        );
+        uint256 expectedTokenAmount = engine.getTokenAmountFromUsd(weth, collateralValueInUsd);
 
         assertEq(expectedDscMinted, totalDscMinted);
         assertEq(AMOUNT_COLLATERAL, expectedTokenAmount);
@@ -202,14 +184,11 @@ contract DSCEngineTest is Test {
         vm.prank(USER);
         engine.mintDsc(1 ether);
 
-        (uint256 minted, ) = engine.getAccountInfo(USER);
+        (uint256 minted,) = engine.getAccountInfo(USER);
         assertEq(minted, 1 ether);
     }
 
-    function test_MintDsc_RevertsIfBreaksHealthFactor()
-        public
-        depositCollateral
-    {
+    function test_MintDsc_RevertsIfBreaksHealthFactor() public depositCollateral {
         // 10 WETH @ $2000 = $20k, threshold 50% → max $10k debt
         // Minting 10,001 DSC → HF = 10000/10001 < 1
         vm.prank(USER);
@@ -311,7 +290,7 @@ contract DSCEngineTest is Test {
         assertEq(dsc.balanceOf(USER), 500e18);
         assertEq(dsc.totalSupply(), totalSupplyBefore - 500e18);
 
-        (uint256 mintedAfter, ) = engine.getAccountInfo(USER);
+        (uint256 mintedAfter,) = engine.getAccountInfo(USER);
         assertEq(mintedAfter, 500e18);
     }
 
@@ -326,7 +305,7 @@ contract DSCEngineTest is Test {
         assertEq(dsc.balanceOf(USER), 0);
         assertEq(dsc.totalSupply(), 0);
 
-        (uint256 mintedAfter, ) = engine.getAccountInfo(USER);
+        (uint256 mintedAfter,) = engine.getAccountInfo(USER);
         assertEq(mintedAfter, 0);
     }
 
@@ -430,7 +409,7 @@ contract DSCEngineTest is Test {
         _dropEthPrice(1500e8);
         _setupLiquidator(STARTING_BALANCE, 5000e18);
 
-        uint256 userCollateralBefore = engine.getAccountCollateralValue(USER);
+        uint256 userCollateralBefore = engine.getCollateralBalanceOfUser(USER, weth);
         uint256 startHF = engine._healthFactor(USER);
 
         // Liquidate 3000 DSC:
@@ -440,10 +419,19 @@ contract DSCEngineTest is Test {
         vm.prank(LIQUIDATOR);
         engine.liquidate(weth, USER, 3000e18);
 
-        uint256 userCollateralAfter = engine.getAccountCollateralValue(USER);
-        assertEq(userCollateralBefore - userCollateralAfter, 2.2 ether);
+        // uint256 userCollateralAfter = engine.getAccountCollateralValue(USER);
+        // assertEq(userCollateralBefore - userCollateralAfter, 2.2 ether);
 
-        (uint256 userDebtAfter, ) = engine.getAccountInfo(USER);
+        // (uint256 userDebtAfter, ) = engine.getAccountInfo(USER);
+        // assertEq(userDebtAfter, 6_000e18);
+
+        // assertGt(engine._healthFactor(USER), startHF);
+
+        // After
+        uint256 userCollateralAfter = engine.getCollateralBalanceOfUser(USER, weth);
+        assertEq(userCollateralBefore - userCollateralAfter, 2.2 ether); // ✅ token units
+
+        (uint256 userDebtAfter,) = engine.getAccountInfo(USER);
         assertEq(userDebtAfter, 6_000e18);
 
         assertGt(engine._healthFactor(USER), startHF);
@@ -460,10 +448,7 @@ contract DSCEngineTest is Test {
         engine.liquidate(weth, USER, 3000e18);
 
         // 2 WETH payment + 0.2 WETH bonus = 2.2 WETH
-        assertEq(
-            ERC20Mock(weth).balanceOf(LIQUIDATOR) - liqWethBefore,
-            2.2 ether
-        );
+        assertEq(ERC20Mock(weth).balanceOf(LIQUIDATOR) - liqWethBefore, 2.2 ether);
     }
 
     function test_Liquidate_EmitsCollateralRedeemed() public {
@@ -520,7 +505,7 @@ contract DSCEngineTest is Test {
         vm.prank(LIQUIDATOR);
         engine.liquidate(weth, USER, 1_000e18);
 
-        (uint256 debtAfter, ) = engine.getAccountInfo(USER);
+        (uint256 debtAfter,) = engine.getAccountInfo(USER);
         assertEq(debtAfter, 8_000e18);
     }
 
@@ -545,5 +530,12 @@ contract DSCEngineTest is Test {
         engine.liquidate(wbtc, USER, 1_000e18);
 
         assertGt(engine._healthFactor(USER), hfBefore);
+    }
+
+    function test_GetTokenAmountFromUsd_Price1500() public {
+        MockV3Aggregator(ethUsdPriceFeed).updateAnswer(1500e8);
+        uint256 result = engine.getTokenAmountFromUsd(weth, 3000e18);
+        console.log("Result (should be 2e18):", result);
+        assertEq(result, 2e18);
     }
 }

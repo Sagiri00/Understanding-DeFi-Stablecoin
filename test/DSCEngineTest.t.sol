@@ -16,6 +16,7 @@ contract DSCEngineTest is Test {
     DecentralizedStableCoin public dsc;
     HelperConfig public config;
     address ethUsdPriceFeed;
+    address btcUsdPriceFeed;
     address weth;
 
     address public USER = makeAddr("user");
@@ -25,9 +26,24 @@ contract DSCEngineTest is Test {
     function setUp() external {
         deployer = new DeployDSC();
         (dsc, engine, config) = deployer.run();
-        (ethUsdPriceFeed,, weth,,) = config.activeNetworkConfig();
+        (ethUsdPriceFeed, btcUsdPriceFeed, weth,,) = config.activeNetworkConfig();
 
         ERC20Mock(weth).mint(address(weth), STARTING_BALANCE);
+    }
+
+    //////////////////////
+    // Constructor Test //
+    //////////////////////
+    address[] public tokenAddresses;
+    address[] public priceFeedAddresses;
+
+    function testRevertIfTokenLengthDoesNotMatchPriceFeed() public {
+        tokenAddresses.push(weth);
+        priceFeedAddresses.push(ethUsdPriceFeed);
+        priceFeedAddresses.push(btcUsdPriceFeed);
+
+        vm.expectRevert(DSCEngine.DSCEngine__TokenAddressLengthAndPriceFeedAddressLengthMustBeSame.selector);
+        new DSCEngine(tokenAddresses, priceFeedAddresses, address(dsc));
     }
 
     //////////////////
@@ -39,6 +55,13 @@ contract DSCEngineTest is Test {
         uint256 expectedAmount = 30000e18;
         uint256 actualUsd = engine.getUsdValue(weth, usdAmount);
         assertEq(expectedAmount, actualUsd);
+    }
+
+    function testGetTokenAmountFromUsd() public view {
+        uint256 usdAmount = 100 ether;
+        uint256 expectedWeth = 0.05 ether;
+        uint256 actualWeth = engine.getTokenAmountFromUsd(weth, usdAmount);
+        assertEq(expectedWeth, actualWeth);
     }
 
     /////////////////////////////
@@ -98,5 +121,35 @@ contract DSCEngineTest is Test {
         engine.depositCollateral(address(weth), STARTING_BALANCE);
         engine.mintDsc(1 ether);
         vm.stopPrank();
+    }
+
+    function testRevertWithUnapprovedToken() public {
+        ERC20Mock newToken = new ERC20Mock();
+        vm.startPrank(USER);
+        vm.expectRevert(DSCEngine.DSCEngine__tokenNotAllowed.selector);
+        engine.depositCollateral(address(newToken), AMOUNT_COLLATERAL);
+        vm.stopPrank();
+    }
+
+    modifier depositCollateral() {
+        ERC20Mock(weth).mint(USER, STARTING_BALANCE);
+
+        vm.startPrank(USER);
+        ERC20Mock(weth).approve(address(engine), STARTING_BALANCE);
+        engine.depositCollateral(address(weth), STARTING_BALANCE);
+        vm.stopPrank();
+        _;
+    }
+
+    function testCanDepositCollateralAndGetInfo() public depositCollateral {
+        (uint256 totalDscMinted, uint256 collateralAmount) = engine.getAccountInfo(USER);
+        uint256 expectedDscMinted = 0;
+        uint256 expectedCollateralValue = engine.getTokenAmountFromUsd(weth, collateralAmount);
+
+        assertEq(expectedDscMinted, totalDscMinted);
+        assertEq(STARTING_BALANCE, expectedCollateralValue);
+
+        console.log("ExpectedDscMinted: ", expectedDscMinted);
+        console.log("totalDscMinted :", totalDscMinted);
     }
 }

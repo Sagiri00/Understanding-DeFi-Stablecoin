@@ -334,4 +334,8 @@ contract DSCEngine is ReentrancyGuard {
     function getCollateralBalanceOfUser(address user, address token) external view returns (uint256) {
         return s_collateralDeposited[user][token];
     }
+
+    function getCollateralToken() external view returns (address[] memory) {
+        return s_collateralToken;
+    }
 }

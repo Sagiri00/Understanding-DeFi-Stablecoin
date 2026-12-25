@@ -153,16 +153,22 @@ contract DSCEngineTest is Test {
         console.log("totalDscMinted :", totalDscMinted);
     }
 
-    //     function test_InvarientUnitMintTest() public {
-    //         vm.prank(USER);
-    //         vm.deal(USER, 10 ether);
-    //         engine.mintDsc(1);
+    function test_redeemCollateralUnderflow() public {
+        vm.startPrank(USER);
+        ERC20Mock(weth).mint(USER, 2);
+        ERC20Mock(weth).approve(address(engine), 2);
+        engine.depositCollateral(weth, 2);
+        engine.redeemCollateral(weth, 1);
+        vm.stopPrank();
+    }
 
-    //         (uint256 dscMinted, uint256 collateralAmount) = engine.getAccountInfo(USER);
-
-    //         console.log("DscMinted: ", dscMinted);
-    //         console.log("Expected DSC:", uint256(1));
-    //         console.log("Collateral Amount :", collateralAmount);
-    //         assertEq(dscMinted, 1);
-    //     }
+    function test_redeemCollateralAsEngineAddress() public {
+        address caller = address(engine);
+        vm.startPrank(caller);
+        ERC20Mock(weth).mint(caller, 2);
+        ERC20Mock(weth).approve(address(engine), 2);
+        engine.depositCollateral(weth, 2);
+        engine.redeemCollateral(weth, 1);
+        vm.stopPrank();
+    }
 }

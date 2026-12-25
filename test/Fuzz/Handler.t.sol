@@ -43,6 +43,21 @@ contract Handler is Test {
         vm.stopPrank();
     }
 
+    function redeemCollateral(uint256 collateralSeed, uint256 amountCollateral) public {
+        ERC20Mock collateral = getCollateralFromSeed(collateralSeed);
+        uint256 maxAmountToRedeem = engine.getCollateralBalanceOfUser(msg.sender, address(collateral));
+        amountCollateral = bound(amountCollateral, 0, maxAmountToRedeem);
+        if (maxAmountToRedeem == 0) {
+            return;
+        }
+        if (amountCollateral == 0) {
+            return;
+        }
+        vm.startPrank(msg.sender); // <-- make sure this is here
+        engine.redeemCollateral(address(collateral), amountCollateral);
+        vm.stopPrank();
+    }
+
     function getCollateralFromSeed(uint256 collateralSeeds) private view returns (ERC20Mock) {
         if (collateralSeeds % 2 == 0) {
             return weth;

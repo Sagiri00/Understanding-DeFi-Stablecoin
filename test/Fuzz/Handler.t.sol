@@ -33,6 +33,7 @@ contract Handler is Test {
         wbtc = ERC20Mock(collateralToken[1]);
 
         ethUsdPriceFeeds = MockV3Aggregator(engine.getCollateralTokenPriceFeed(address(weth)));
+        btcUsdPriceFeeds = MockV3Aggregator(engine.getCollateralTokenPriceFeed(address(wbtc)));
     }
 
     // step by step

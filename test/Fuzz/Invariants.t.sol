@@ -54,4 +54,15 @@ contract InvariantesTest is StdInvariant, Test {
 
         assert(wethValue + wbtcValue >= totalSupply);
     }
+
+    function invariant_getterFunction() public view {
+        engine.getAccountCollateralValue(address(this));
+        engine.getAccountInfo(address(this));
+        engine.getCollateralBalanceOfUser(address(this), weth);
+        engine.getCollateralToken();
+        engine.getHealthFactor(address(this));
+        engine.getTokenAmountFromUsd(weth, 1 ether);
+        engine.getUsdValue(weth, 1 ether);
+        engine._healthFactor(address(this));
+    }
 }

@@ -19,6 +19,7 @@ contract Handler is Test {
 
     uint256 MAX_DEPOSIT = type(uint96).max;
     uint256 public Mintcalled;
+    address[] previousEntries;
 
     constructor(DSCEngine _engine, DecentralizedStableCoin _dsc) {
         engine = _engine;
@@ -32,11 +33,13 @@ contract Handler is Test {
     // step by step
 
     // Deposit Collateral
-    function mintDSC(uint256 amount) public {
+    function mintDSC(uint256 amount, uint256 addressSeed) public {
         // amount = bound(amount, 1, MAX_DEPOSIT);
-
-        Mintcalled++;
-        (uint256 totalDscMinted, uint256 collateralValueInUsd) = engine.getAccountInfo(msg.sender);
+        if (previousEntries.length == 0) {
+            return;
+        }
+        address sender = previousEntries[addressSeed % previousEntries.length];
+        (uint256 totalDscMinted, uint256 collateralValueInUsd) = engine.getAccountInfo(sender);
         int256 maxDscToMint = (int256(collateralValueInUsd) / 2) - int256(totalDscMinted);
         if (maxDscToMint <= 0) {
             return;
@@ -46,9 +49,10 @@ contract Handler is Test {
             return;
         }
 
-        vm.startPrank(msg.sender);
+        vm.startPrank(sender);
         engine.mintDsc(amount);
         vm.stopPrank();
+        Mintcalled++;
     }
 
     function depositCollateral(uint256 collateralSeed, uint256 amountCollateral) public {
@@ -60,6 +64,7 @@ contract Handler is Test {
         collateral.approve(address(engine), amountCollateral);
         engine.depositCollateral(address(collateral), amountCollateral);
         vm.stopPrank();
+        previousEntries.push(msg.sender);
     }
 
     function redeemCollateral(uint256 collateralSeed, uint256 amountCollateral) public {

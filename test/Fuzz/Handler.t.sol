@@ -18,6 +18,7 @@ contract Handler is Test {
     ERC20Mock wbtc;
 
     uint256 MAX_DEPOSIT = type(uint96).max;
+    uint256 public Mintcalled;
 
     constructor(DSCEngine _engine, DecentralizedStableCoin _dsc) {
         engine = _engine;
@@ -31,6 +32,24 @@ contract Handler is Test {
     // step by step
 
     // Deposit Collateral
+    function mintDSC(uint256 amount) public {
+        // amount = bound(amount, 1, MAX_DEPOSIT);
+
+        Mintcalled++;
+        (uint256 totalDscMinted, uint256 collateralValueInUsd) = engine.getAccountInfo(msg.sender);
+        int256 maxDscToMint = (int256(collateralValueInUsd) / 2) - int256(totalDscMinted);
+        if (maxDscToMint <= 0) {
+            return;
+        }
+        amount = bound(amount, 1, uint256(maxDscToMint));
+        if (amount == 0) {
+            return;
+        }
+
+        vm.startPrank(msg.sender);
+        engine.mintDsc(amount);
+        vm.stopPrank();
+    }
 
     function depositCollateral(uint256 collateralSeed, uint256 amountCollateral) public {
         ERC20Mock collateral = getCollateralFromSeed(collateralSeed);

@@ -50,6 +50,7 @@ contract InvariantesTest is StdInvariant, Test {
         console.log("weth value: ", wethValue);
         console.log("wbtc value: ", wbtcValue);
         console.log("TotalSupply value: ", totalSupply);
+        console.log("Mint Called: ", handler.Mintcalled());
 
         assert(wethValue + wbtcValue >= totalSupply);
     }

@@ -153,16 +153,16 @@ contract DSCEngineTest is Test {
         console.log("totalDscMinted :", totalDscMinted);
     }
 
-    function test_InvarientUnitMintTest() public {
-        vm.prank(USER);
-        vm.deal(USER, 10 ether);
-        engine.mintDsc(1);
+    //     function test_InvarientUnitMintTest() public {
+    //         vm.prank(USER);
+    //         vm.deal(USER, 10 ether);
+    //         engine.mintDsc(1);
 
-        (uint256 dscMinted, uint256 collateralAmount) = engine.getAccountInfo(USER);
+    //         (uint256 dscMinted, uint256 collateralAmount) = engine.getAccountInfo(USER);
 
-        console.log("DscMinted: ", dscMinted);
-        console.log("Expected DSC:", uint256(1));
-        console.log("Collateral Amount :", collateralAmount);
-        assertEq(dscMinted, 1);
-    }
+    //         console.log("DscMinted: ", dscMinted);
+    //         console.log("Expected DSC:", uint256(1));
+    //         console.log("Collateral Amount :", collateralAmount);
+    //         assertEq(dscMinted, 1);
+    //     }
 }

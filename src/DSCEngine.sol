@@ -338,4 +338,8 @@ contract DSCEngine is ReentrancyGuard {
     function getCollateralToken() external view returns (address[] memory) {
         return s_collateralToken;
     }
+
+    function getCollateralTokenPriceFeed(address token) external view returns (address) {
+        return s_priceFeed[token];
+    }
 }
